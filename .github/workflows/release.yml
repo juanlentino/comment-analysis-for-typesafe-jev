@@ -1,0 +1,116 @@
+name: Release
+
+# The tag and the release, on demand: a cloud session can dispatch a workflow
+# but cannot push a tag, so this is how a merged version ships without a
+# laptop.
+#
+#   gh workflow run release.yml -f version=X.Y.Z -f headline="one line"
+#
+# WHAT IT REFUSES, before writing anything:
+#   - an input that is not three integers;
+#   - trunk's plugin header `Version:` or readme.txt `Stable tag:` not equal
+#     to it (merge the version PR first);
+#   - a tag that already exists (a re-run never moves a shipped tag);
+#   - no `## [X.Y.Z]` section in CHANGELOG.md, or no commit on trunk that set
+#     the header to it.
+#
+# WHAT IT MAKES, the same three things every earlier release has:
+#   - the annotated tag vX.Y.Z on the commit that set the header (the version
+#     PR's squash commit), message "X.Y.Z: headline";
+#   - the install zip, comment-analysis-for-typesafe-jev.zip, whose one root
+#     folder holds LICENSE, readme.txt and the plugin file;
+#   - a published GitHub release titled X.Y.Z, its notes the CHANGELOG section,
+#     carrying the zip.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, X.Y.Z (must equal trunk''s plugin header Version:)'
+        required: true
+        type: string
+      headline:
+        description: 'One line for the tag message: X.Y.Z: <headline>'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SLUG: comment-analysis-for-typesafe-jev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: trunk
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Verify, locate the version commit, tag
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+          HEADLINE: ${{ inputs.headline }}
+        run: |
+          set -euo pipefail
+          die() { echo "::error::$1"; exit 1; }
+
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must be three integers, got '$VERSION'"
+          HEADLINE="$(printf '%s' "$HEADLINE" | tr -d '\r\n')"
+          [ -n "$HEADLINE" ] || die "headline is empty"
+          TAG="v$VERSION"
+          V_RE="${VERSION//./\\.}"
+
+          HEADER="$(grep -m1 -E '^[[:space:]]*\*[[:space:]]*Version:' "$SLUG.php" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
+          [ "$HEADER" = "$VERSION" ] || die "trunk's $SLUG.php Version: is '$HEADER', not '$VERSION'. Merge the version PR first."
+          STABLE="$(grep -m1 -E '^Stable tag:' readme.txt | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
+          [ "$STABLE" = "$VERSION" ] || die "readme.txt Stable tag: is '$STABLE', not '$VERSION'."
+
+          HEADING="$(grep -m1 -E "^## \[${V_RE}\]" CHANGELOG.md || true)"
+          [ -n "$HEADING" ] || die "CHANGELOG.md has no ## [$VERSION] section"
+          awk -v h="$HEADING" '$0==h{on=1;next} on&&/^## \[/{exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || die "the ## [$VERSION] section is empty"
+
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            die "$TAG already exists. A shipped tag is never moved."
+          fi
+
+          # The commit that SET the header: -G also matches the next bump's
+          # removal, so keep the newest commit whose own tree carries it.
+          PATTERN="^ \\* Version: +${V_RE}\$"
+          SHA=""
+          for c in $(git log trunk --format=%H -G "$PATTERN" -- "$SLUG.php"); do
+            if git show "$c:$SLUG.php" | grep -qE "$PATTERN"; then SHA="$c"; break; fi
+          done
+          [ -n "$SHA" ] || die "no commit on trunk set $SLUG.php Version: $VERSION"
+          echo "version commit: $(git log -1 --format='%h %s' "$SHA")"
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$SHA" -m "$VERSION: $HEADLINE"
+          git push origin "refs/tags/$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build the install zip and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git archive "$TAG" --prefix="$SLUG/" -o "$SLUG.zip" LICENSE readme.txt "$SLUG.php"
+          unzip -l "$SLUG.zip"
+          gh release create "$TAG" "$SLUG.zip" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          {
+            echo "### $VERSION released"
+            echo "Tag \`$TAG\`, zip attached. Install from wp-admin → Dashboard → Updates (Plugins)."
+          } >> "$GITHUB_STEP_SUMMARY"
