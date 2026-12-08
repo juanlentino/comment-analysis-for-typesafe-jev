@@ -2,10 +2,10 @@
 Contributors: juanlentino
 Tags: ai, comments, moderation, classification, typesafe
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: ai, tribar-connector-for-typesafe-jev
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,9 @@ Whichever ones the AI plugin decides to analyse. This plugin never touches a com
 
 == Changelog ==
 
+= 0.3.1 =
+* Tested up to WordPress 7.2. No code change.
+
 = 0.3.0 =
 * Requires Tribar Connector for TypeSafe Jev (slug tribar-connector-for-typesafe-jev), the connector's new name since its 0.4.6. WordPress matches plugin dependencies by slug, so the old connector folder no longer satisfies it.
 
@@ -82,6 +85,9 @@ Whichever ones the AI plugin decides to analyse. This plugin never touches a com
 * First release.
 
 == Upgrade Notice ==
+
+= 0.3.1 =
+Tested up to WordPress 7.2. No code change.
 
 = 0.3.0 =
 Install Tribar Connector for TypeSafe Jev 0.4.6 or later first. The connector was renamed, and this plugin now depends on the new slug. Your key carries over.

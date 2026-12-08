@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
+Tested up to WordPress 7.2. No code change.
+
+### Changed
+
+- `readme.txt` `Tested up to` moves from 7.1 to 7.2. The plugin calls none of
+  the functions or methods deprecated or removed between WordPress 7.0 and 7.2
+  (from a diff of php-stubs/wordpress-stubs 7.0.9 against 7.2.0), and it uses
+  no Interactivity API directives, so 7.2's directive removals do not apply.
+
 ## [0.3.0] - 2026-10-26
 
 ### Changed

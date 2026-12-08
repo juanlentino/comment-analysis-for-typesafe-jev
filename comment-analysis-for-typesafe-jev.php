@@ -3,7 +3,7 @@
  * Plugin Name:       Comment Analysis for TypeSafe Jev
  * Plugin URI:        https://github.com/juanlentino/comment-analysis-for-typesafe-jev
  * Description:       Backs the AI plugin's Comment Moderation feature with TypeSafe Jev. Toxicity, sentiment and value come from three typed questions instead of a generative model.
- * Version:           0.3.0
+ * Version:           0.3.1
  * Requires at least: 7.0
  * Requires PHP:      7.4
  * Requires Plugins:  ai, tribar-connector-for-typesafe-jev
